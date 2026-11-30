@@ -362,3 +362,63 @@ class Evaluator():
             hs.append(solver.h)
         
         return np.array(hs), np.array(errors)
+    
+
+
+
+## BVP OBJECTS
+class BC:
+    def __init__(self,value):
+        self.value = value
+
+
+
+
+class Dirichlet(BC):
+    def __init__(self, value):
+        super().__init__(value)
+
+
+
+
+class Neumann(BC):
+    def __init__(self, value):
+        super().__init__(value)
+
+
+
+
+class Robin(BC):
+    def __init__(self, value, alpha):
+        super().__init__(value)
+        self.alpha = alpha
+
+
+
+
+def FDMd2dx(L: float, BCleft: BC, BCright: BC, N = 100):
+    grid = np.linspace(0, L , N + 2)
+    dx = L/(N+1)
+    BCcorr = np.zeros(N)
+    A = np.diag(np.ones(N-1),-1) -2*np.diag(np.ones(N),0) + np.diag(np.ones(N-1),1)
+
+    # left boundary condition
+    if isinstance(BCleft, Neumann):
+        A[0,0] = -2/3
+        A[0,1] = 2/3
+        alpha = -(2/3)*dx*BCleft.value
+    else:
+        alpha = BCleft.value
+    # right boundary condition
+    if isinstance(BCright, Neumann):
+        A[-1,-1] = -2/3
+        A[-1,-2] = 2/3
+        beta = (2/3)*dx*BCright.value
+    else:
+        beta = BCright.value
+
+    # correction array
+    BCcorr[0] = alpha
+    BCcorr[-1] = beta
+
+    return dx, grid[1:-1], A, BCcorr 
