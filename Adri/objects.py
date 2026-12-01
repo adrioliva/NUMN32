@@ -458,12 +458,13 @@ def FDMSturmLiouville(q:FunctionType, L: float, BCleft: BC, BCright: BC, N: int 
 
 
 
-def eig(A: np.array):
+def eig(A: np.array, normalize: bool = True, parity=False):
     E, V = scipy.linalg.eig(A)
     ind = np.argsort(np.abs(E))
     E = E[ind]
     V = V[:,ind]
-    V = V / np.max(np.abs(V), axis=0)
+    if normalize:
+        V = V / np.max(np.abs(V), axis=0)
 
     # If the first significant entry of an eigenvector is negative, 
     # multiply the eigenvector by -1
@@ -473,3 +474,18 @@ def eig(A: np.array):
             V[:, k] *= -1
 
     return E, V
+
+
+
+
+def SSE_solver(V:FunctionType, L: float, BCleft: BC, BCright: BC, N: int = 100):
+    dx, grid, A, BCcorr = FDMSturmLiouville(lambda x: -V(x), L, BCleft, BCright, N)
+    E, V = eig(A, normalize=False)
+    E = -E
+    D = np.zeros((V.shape[0], V.shape[1]))
+    for k in range(V.shape[1]):
+        norm = np.sqrt(np.sum(V[:, k]**2)*dx)
+        V[:, k] /= norm
+        V[:, k] = V[:, k]
+        D[:,k] = V[:,k]*V[:,k]
+    return E, V, D
