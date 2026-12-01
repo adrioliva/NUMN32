@@ -396,7 +396,7 @@ class Robin(BC):
 
 
 
-def FDMd2dx(L: float, BCleft: BC, BCright: BC, N = 100):
+def FDMd2dx(L: float, BCleft: BC, BCright: BC, N: int = 100):
     grid = np.linspace(0, L , N + 2)
     dx = L/(N+1)
     BCcorr = np.zeros(N)
@@ -421,4 +421,55 @@ def FDMd2dx(L: float, BCleft: BC, BCright: BC, N = 100):
     BCcorr[0] = alpha
     BCcorr[-1] = beta
 
-    return dx, grid[1:-1], A, BCcorr 
+    return dx, grid[1:-1], A, BCcorr
+
+
+
+
+def FDMSturmLiouville(q:FunctionType, L: float, BCleft: BC, BCright: BC, N: int = 100):
+    grid = np.linspace(0, L , N + 2)
+    dx = L/(N+1)
+    BCcorr = np.zeros(N)
+    A = np.diag(np.ones(N-1),-1) -2*np.diag(np.ones(N),0) + np.diag(np.ones(N-1),1)    
+    # left boundary condition
+    if isinstance(BCleft, Neumann):
+        A[0,0] = -2/3
+        A[0,1] = 2/3
+        alpha = -(2/3)*dx*BCleft.value
+    else:
+        alpha = BCleft.value
+    # right boundary condition
+    if isinstance(BCright, Neumann):
+        A[-1,-1] = -2/3
+        A[-1,-2] = 2/3
+        beta = (2/3)*dx*BCright.value
+    else:
+        beta = BCright.value
+
+    # correction array
+    BCcorr[0] = alpha
+    BCcorr[-1] = beta
+
+    qM = np.diag( np.array ( [q(x) for x in grid[1:-1]] ), 0)
+    A = (1/dx**2)*A + qM
+
+    return dx, grid[1:-1], A, BCcorr
+
+
+
+
+def eig(A: np.array):
+    E, V = scipy.linalg.eig(A)
+    ind = np.argsort(np.abs(E))
+    E = E[ind]
+    V = V[:,ind]
+    V = V / np.max(np.abs(V), axis=0)
+
+    # If the first significant entry of an eigenvector is negative, 
+    # multiply the eigenvector by -1
+    for k in range(V.shape[1]):
+        i = np.flatnonzero(np.abs(V[:, k]) > 1e-12)[0]
+        if V[i, k] < 0:
+            V[:, k] *= -1
+
+    return E, V
