@@ -489,3 +489,41 @@ def SSE_solver(V:FunctionType, L: float, BCleft: BC, BCright: BC, N: int = 100):
         V[:, k] = V[:, k]
         D[:,k] = V[:,k]*V[:,k]
     return E, V, D
+
+
+
+#PDEs
+class Diffussion(Solver):
+    def __init__ (self, Nt: int, Nx: int, L: float, T: float, g: FunctionType,
+                  eps: float = 1.0):
+        dx, grid, A, BCcorr = FDMd2dx(
+            L=L, BCleft=Dirichlet(0), BCright=Dirichlet(0), N = Nx)
+        ivp = Generic(t0=0, y0=g(grid), T=T, g=None)
+        self.Tx = eps*(1/dx**2)*A
+        self.dx = dx
+        self.grid = grid
+        super ().__init__(ivp = ivp, N = Nt)
+
+
+    def step(self, tn: float, un: np.ndarray) -> np.ndarray:
+        return un + self.h * self.Tx @ un
+
+
+
+class Diffussion_trapezoid(Solver):
+    def __init__ (self, Nt: int, Nx: int, L: float, T: float, g: FunctionType,
+                  eps: float = 1.0):
+        dx, grid, A, BCcorr = FDMd2dx(
+            L=L, BCleft=Dirichlet(0), BCright=Dirichlet(0), N = Nx)
+        ivp = Generic(t0=0, y0=g(grid), T=T, g=None)
+        self.Tx = eps*(1/dx**2)*A
+        self.dx = dx
+        self.grid = grid
+        super ().__init__(ivp = ivp, N = Nt)
+
+
+    def step(self, tn: float, un: np.ndarray) -> np.ndarray:
+        Id = np.eye(self.Tx.shape[0])
+        Txs = 0.5*self.h*self.Tx
+        b = (Id+Txs)@ un
+        return scipy.linalg.solve(Id-Txs,b)
